@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b2a1a">
+<title>BallSense Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a coach on the touchline — short, direct, encouraging
+   IDEA: a pitch with chalk lines; the camera view is the field
+   PICTURE: live camera with chalk-white lines, lime ball trail
+   COLOUR and TYPE: pitch green, chalk white, lime accent; Barlow Condensed numerals
+   LAYOUT: home = coach pick + drill list; train = full-screen camera with HUD */
+:root{--pitch:#0f3a25;--pitch2:#0b2a1a;--chalk:#eef6ef;--mute:#a9c3b1;--lime:#c8ff3e;--red:#ff5b4f;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.14)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--pitch2);color:var(--chalk);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+button,select{font:inherit;color:inherit}
+.num{font-family:"Barlow Condensed",system-ui,sans-serif;font-weight:800;letter-spacing:.01em}
+.screen{display:none}.screen.on{display:block}
+#home{min-height:100%;padding:calc(env(safe-area-inset-top) + 20px) max(5vw,16px) calc(env(safe-area-inset-bottom) + 32px);
+ background:repeating-linear-gradient(90deg,var(--pitch) 0 72px,#123f29 72px 144px)}
+.wrap{max-width:760px;margin:0 auto}
+h1{font:800 44px/1.05 "Barlow Condensed",sans-serif;margin:0 0 4px}
+h1 span{display:inline-block;width:26px;height:26px;border-radius:50%;background:var(--chalk);box-shadow:inset -5px -5px 0 rgba(0,0,0,.18);margin-left:8px;vertical-align:2px}
+.sub{color:var(--mute);margin:0 0 22px}
+h2{font:700 22px/1.2 "Barlow Condensed",sans-serif;margin:28px 0 10px}
+.coach{background:var(--lime);color:#10240f;border-radius:18px;padding:18px;display:grid;gap:10px}
+.coach small{font-weight:600;opacity:.75}
+.coach b{font:800 28px/1.05 "Barlow Condensed",sans-serif}
+.coach p{margin:0}
+.btn{min-height:48px;border:0;border-radius:14px;padding:0 20px;font-weight:600;cursor:pointer}
+.btn:focus-visible,.drill:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+.btn.dark{background:#10240f;color:var(--lime)}
+.btn.ghost{background:var(--card);border:1px solid var(--line)}
+.btn.lime{background:var(--lime);color:#10240f}
+.drills{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px}
+.drill{text-align:left;background:rgba(5,20,12,.55);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:2px;cursor:pointer;min-height:96px}
+.drill .n{font-weight:600}
+.drill .m{color:var(--mute);font-size:14px}
+.drill .b{font-size:30px;line-height:1;margin-top:6px}
+.drill .b small{font:400 13px Barlow,sans-serif;color:var(--mute);margin-left:6px}
+.panel{background:rgba(5,20,12,.55);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.panel ul{margin:0;padding-left:20px}.panel li{margin:4px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+select{min-height:44px;background:#0a2216;border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px}
+.hist{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.hist li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:6px 0;font-size:15px}
+.hist .num{font-size:20px}
+.foot{color:var(--mute);font-size:13px;margin-top:24px}
+/* training */
+#train{position:fixed;inset:0;background:#000;overflow:hidden}
+#stage{position:absolute;inset:0}
+#video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#video.mir{transform:scaleX(-1)}
+#ov{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.hud{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;pointer-events:none;
+ background:linear-gradient(rgba(0,0,0,.65),transparent)}
+.hud .l{font-size:14px;line-height:1.3}.hud .l b{display:block;font-size:17px}
+.hud .r{text-align:right;font-size:14px}
+.hud .r .num{font-size:32px;line-height:1;display:block}
+#big{font-size:clamp(72px,16vw,132px);line-height:.9;text-align:center;text-shadow:0 3px 18px rgba(0,0,0,.6)}
+#big.pop{animation:pop .25s}
+@keyframes pop{from{transform:scale(1.25);color:var(--lime)}to{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){#big.pop{animation:none}}
+#sub{text-align:center;font-size:14px;color:var(--mute)}
+.pill{display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:rgba(0,0,0,.55);border-radius:99px;padding:3px 10px;font-size:13px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--red)}.dot.ok{background:var(--lime)}.dot.mid{background:#ffc93e}
+.bar{position:absolute;left:0;right:0;bottom:0;padding:12px 14px calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:10px;align-items:center;justify-content:center;
+ background:linear-gradient(transparent,rgba(0,0,0,.7))}
+.bar .btn{background:rgba(255,255,255,.14);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.bar #go{min-width:130px;background:var(--lime);color:#10240f;font-size:18px}
+.bar #go.stop{background:var(--red);color:#fff}
+#hint{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 76px);text-align:center;font-size:14px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none;padding:0 16px}
+#count3{position:absolute;inset:0;display:none;place-items:center;font-size:40vmin;color:var(--lime);text-shadow:0 4px 30px #000;pointer-events:none}
+#msg{position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center;background:rgba(0,0,0,.8)}
+#msg div{max-width:420px}
+#sheet{position:absolute;inset:0;display:none;place-items:end center;background:rgba(0,0,0,.55)}
+#sheet .card{width:min(520px,100%);background:var(--pitch);border-radius:22px 22px 0 0;padding:22px 20px calc(env(safe-area-inset-bottom) + 20px);display:grid;gap:10px;text-align:center}
+#sheet .score{font-size:96px;line-height:.9}
+.badge{justify-self:center;background:var(--lime);color:#10240f;border-radius:99px;padding:2px 12px;font-weight:600}
+#sheet .acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<section id="home" class="screen on">
+ <div class="wrap">
+  <h1>BallSense<span aria-hidden="true"></span></h1>
+  <p class="sub">Ball-tracking soccer trainer. Prop up your phone or iPad, step back, and train.</p>
+
+  <div class="coach" id="coach"></div>
+
+  <h2>Drills</h2>
+  <div class="drills" id="drills"></div>
+
+  <h2>Setup</h2>
+  <div class="panel">
+   <ul>
+    <li>Stand the phone 2–3 m away, in landscape if you can, so your body and the ball's full height fit in the frame.</li>
+    <li>Good light helps a lot. Outdoors, keep the sun behind the camera.</li>
+    <li>A ball that stands out from the background (bright color on grass or a wall) tracks best.</li>
+    <li>If the ring doesn't find the ball, <b>tap the ball on screen</b> to lock onto it.</li>
+    <li>Juggling drills: drag the red line to just above the floor. A ball below it ends your streak.</li>
+    <li>Wall passes: film from the side so the wall is at the left or right edge of the picture.</li>
+   </ul>
+  </div>
+
+  <h2>Settings</h2>
+  <div class="panel" style="display:grid;gap:12px">
+   <div class="row"><label for="sSound">Counting sound</label>
+    <select id="sSound"><option value="voice">Voice counts</option><option value="beep">Beeps</option><option value="off">Silent</option></select></div>
+   <div class="row"><label for="sCam">Camera</label>
+    <select id="sCam"><option value="environment">Back camera</option><option value="user">Front camera</option></select></div>
+   <div class="row"><label for="sWall">Wall side (wall passes)</label>
+    <select id="sWall"><option value="right">Wall on the right</option><option value="left">Wall on the left</option></select></div>
+   <div class="row"><label for="sAI">Ball detection</label>
+    <select id="sAI"><option value="lite">AI: fast</option><option value="full">AI: more accurate</option><option value="off">Color only (tap to lock)</option></select></div>
+  </div>
+
+  <h2>Recent sessions</h2>
+  <div class="panel"><ul class="hist" id="hist"></ul></div>
+  <div class="row" style="margin-top:12px"><span></span><button class="btn ghost" id="reset">Reset my scores</button></div>
+  <p class="foot">Everything stays on this device. Nothing is uploaded.</p>
+ </div>
+</section>
+
+<section id="train" class="screen">
+ <div id="stage">
+  <video id="video" playsinline muted autoplay></video>
+  <canvas id="ov"></canvas>
+ </div>
+ <div class="hud">
+  <div class="l"><b id="hName">Drill</b><span id="hMetric"></span><br><span class="pill"><i class="dot" id="dot"></i><span id="status">Starting camera…</span></span></div>
+  <div><div id="big" class="num">0</div><div id="sub"></div></div>
+  <div class="r"><span class="num" id="hTime"></span><span id="hTimeL"></span></div>
+ </div>
+ <div id="hint"></div>
+ <div class="bar">
+  <button class="btn" id="back">Drills</button>
+  <button class="btn" id="go">Start</button>
+  <button class="btn" id="flip">Flip</button>
+  <button class="btn" id="snd">Sound</button>
+ </div>
+ <div id="count3" class="num"></div>
+ <div id="msg"><div><p id="msgT"></p><button class="btn lime" id="msgB">Back to drills</button></div></div>
+ <div id="sheet"><div class="card">
+  <div id="rName"></div>
+  <div class="score num" id="rScore">0</div>
+  <div id="rLabel" style="color:var(--mute)"></div>
+  <div class="badge" id="rBadge">New best</div>
+  <p id="rCoach" style="margin:4px 0 8px"></p>
+  <div class="acts"><button class="btn lime" id="rAgain">Go again</button><button class="btn ghost" id="rHome">All drills</button></div>
+ </div></div>
+</section>
+
+<script>
+{
+/* ---------- tuning (edit these if counting feels off) ---------- */
+const CFG = {
+  procW: 256,        // analysis width in pixels
+  mlEvery: 180,      // ms between AI detections
+  mlScore: 0.33,     // min AI confidence for "sports ball"
+  vDown: 0.22,       // falling speed (frame heights per second) that arms a touch
+  vUp: 0.30,         // rising speed that confirms a touch
+  touchGap: 0.18,    // s, min time between two touches
+  lostDrop: 1.2,     // s ball unseen -> streak ends
+  lostTrack: 0.5,    // s ball unseen -> tracker gives up
+  sideGap: 0.12,
+  wallGap: 0.35,
+  vWall: 0.25,
+  zoneL: 0.42, zoneR: 0.58
+};
+
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('bs_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('bs_' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const DRILLS = [
+  {id:'free',   name:'Free juggling',    kind:'juggle', time:0,  metric:'Best streak',
+   tip:'Soft touches with the laces, ankle locked, ball no higher than your waist.'},
+  {id:'streak', name:'Streak target',    kind:'juggle', time:0,  metric:'Best streak', target:true,
+   tip:'Stay on your toes and keep the ball close. Alternate feet once it feels easy.'},
+  {id:'j60',    name:'60-second juggle', kind:'juggle', time:60, metric:'Touches in 60 s',
+   tip:'Keep a steady rhythm. If it drops, pick it up fast — the clock keeps running.'},
+  {id:'height', name:'Height control',   kind:'juggle', time:60, band:true, metric:'Touches in the band',
+   tip:'Every touch should peak inside the green band. Control beats power.'},
+  {id:'sides',  name:'Side-to-side',     kind:'sides',  time:30, metric:'Crossings in 30 s',
+   tip:'Inside foot to inside foot across your body, light and quick, ball close.'},
+  {id:'wall',   name:'Wall passes',      kind:'wall',   time:30, metric:'Wall passes in 30 s',
+   tip:'Pass with the inside of the foot and one-touch the return when you can.'}
+];
+const LEVELS = [5,10,15,20,30,40,50,75,100,150,200,300,500,1000];
+
+const S = Object.assign({sound:'voice', facing:'environment', wallSide:'right', ai:'lite', floorY:0.86, bandTop:0.28, bandBot:0.55}, store.get('settings', {}));
+let bests = store.get('bests', {});
+let history = store.get('history', []);
+const saveS = () => store.set('settings', S);
+
+/* ---------- coach ---------- */
+const bestStreak = () => Math.max(bests.free || 0, bests.streak || 0);
+const streakTarget = () => LEVELS.find(l => l > bestStreak()) || bestStreak() + 100;
+function targetFor(id) {
+  if (id === 'streak') return streakTarget();
+  const b = bests[id] || 0;
+  return b ? Math.max(b + 1, Math.ceil(b * 1.1)) : null;
+}
+function coachPick() {
+  if (!bestStreak()) return {id:'free', why:'Start with free juggling so I can learn your level. Juggle as long as you like, then tap Stop.'};
+  const lastT = id => { for (let i = history.length - 1; i >= 0; i--) if (history[i].id === id) return history[i].t; return 0; };
+  if (bestStreak() < 10) return {id:'streak', why:`Your best streak is ${bestStreak()}. Get ${streakTarget()} in a row. ${DRILLS[0].tip}`};
+  const id = ['streak','j60','height','sides','wall'].sort((a, b) => lastT(a) - lastT(b))[0];
+  const d = DRILLS.find(x => x.id === id), t = targetFor(id);
+  return {id, why:`${t ? 'Target: ' + t + (id === 'streak' ? ' in a row' : '') + '.' : 'Set your first score.'} ${d.tip}`};
+}
+
+/* ---------- home ---------- */
+function renderHome() {
+  const c = coachPick(), d = DRILLS.find(x => x.id === c.id);
+  $('#coach').innerHTML = `<small>Coach's pick for today</small><b>${esc(d.name)}</b><p>${esc(c.why)}</p>
+    <div><button class="btn dark" data-go="${d.id}">Start ${esc(d.name.toLowerCase())}</button></div>`;
+  $('#drills').innerHTML = DRILLS.map(d => `<button class="drill" data-go="${d.id}">
+    <span class="n">${esc(d.name)}</span><span class="m">${esc(d.metric)}</span>
+    <span class="b num">${bests[d.id] || '–'}<small>${bests[d.id] ? 'best' : 'not tried'}</small></span></button>`).join('');
+  const rec = history.slice(-6).reverse();
+  $('#hist').innerHTML = rec.length ? rec.map(h => {
+    const d = DRILLS.find(x => x.id === h.id);
+    return `<li><span>${esc(d ? d.name : h.id)}<br><small style="color:var(--mute)">${esc(new Date(h.t).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}))}</small></span><span class="num">${Number(h.score) || 0}</span></li>`;
+  }).join('') : '<li><span>No sessions yet. Pick a drill above.</span></li>';
+  $('#sSound').value = S.sound; $('#sCam').value = S.facing; $('#sWall').value = S.wallSide; $('#sAI').value = S.ai;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) openTrain(DRILLS.find(d => d.id === b.dataset.go)); });
+$('#sSound').onchange = e => { S.sound = e.target.value; saveS(); };
+$('#sCam').onchange = e => { S.facing = e.target.value; saveS(); };
+$('#sWall').onchange = e => { S.wallSide = e.target.value; saveS(); };
+$('#sAI').onchange = e => { S.ai = e.target.value; saveS(); model = null; mlState = 'idle'; };
+let resetArm = 0;
+$('#reset').onclick = e => {
+  if (Date.now() - resetArm > 3000) { resetArm = Date.now(); e.target.textContent = 'Tap again to confirm'; return; }
+  bests = {}; history = []; store.set('bests', bests); store.set('history', history);
+  e.target.textContent = 'Reset my scores'; renderHome();
+};
+
+/* ---------- audio ---------- */
+let actx = null;
+function unlockAudio() {
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {}
+  try { if (window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch (e) {}
+}
+function beep(f = 880, d = 0.07, vol = 0.25) {
+  if (S.sound === 'off' || !actx) return;
+  try {
+    const o = actx.createOscillator(), g = actx.createGain(), n = actx.currentTime;
+    o.frequency.value = f; o.connect(g); g.connect(actx.destination);
+    g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(0.001, n + d);
+    o.start(n); o.stop(n + d + 0.02);
+  } catch (e) {}
+}
+function say(txt, force) {
+  if (!window.speechSynthesis || (S.sound !== 'voice' && !force) || S.sound === 'off') return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.rate = 1.3; speechSynthesis.speak(u); } catch (e) {}
+}
+function cue(n) { if (S.sound === 'voice') say(String(n)); else beep(); }
+
+/* ---------- camera ---------- */
+const video = $('#video'), ov = $('#ov'), octx = ov.getContext('2d');
+const proc = document.createElement('canvas'), pctx = proc.getContext('2d', {willReadFrequently:true});
+let stream = null, pw = 0, ph = 0, prevGray = null, mask = null, lastPx = null, running = false, wake = null;
+
+async function startCamera() {
+  stopCamera();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+    throw new Error('This page needs to be opened over https (for example from GitHub Pages) to use the camera.');
+  stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:S.facing, width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:60}}});
+  video.srcObject = stream;
+  video.classList.toggle('mir', S.facing === 'user');
+  await video.play();
+}
+function stopCamera() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
+function setupProc() {
+  pw = CFG.procW; ph = Math.max(1, Math.round(pw * video.videoHeight / video.videoWidth));
+  proc.width = pw; proc.height = ph;
+  prevGray = new Uint8Array(pw * ph); mask = new Uint8Array(pw * ph);
+}
+
+/* ---------- AI detector (TensorFlow.js COCO-SSD, class "sports ball") ---------- */
+let model = null, mlState = 'idle', mlBusy = false, mlLast = 0, mlHit = null;
+function loadScript(src) {
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('load ' + src)); document.head.appendChild(s); });
+}
+async function loadML() {
+  if (S.ai === 'off') { mlState = 'off'; return; }
+  if (model || mlState === 'loading') return;
+  mlState = 'loading';
+  try {
+    if (!window.tf) await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+    if (!window.cocoSsd) await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js');
+    try { await tf.setBackend('webgl'); } catch (e) {}
+    await tf.ready();
+    model = await cocoSsd.load({base: S.ai === 'full' ? 'mobilenet_v2' : 'lite_mobilenet_v2'});
+    mlState = 'on';
+  } catch (e) { model = null; mlState = 'fail'; }
+}
+function maybeML(px) {
+  if (!model || mlBusy || performance.now() - mlLast < CFG.mlEvery) return;
+  mlBusy = true; mlLast = performance.now();
+  const t0 = performance.now() / 1000, snap = px.slice(), vw = video.videoWidth, vh = video.videoHeight;
+  model.detect(video, 8, 0.2).then(res => {
+    const balls = res.filter(d => d.class === 'sports ball' && d.score >= CFG.mlScore);
+    if (!balls.length) return;
+    let best = balls[0];
+    if (T.ok) best = balls.reduce((a, b) => dist(b) < dist(a) ? b : a);
+    function dist(d) { const [x, y, w, h] = d.bbox; return Math.hypot((x + w / 2) / vw - T.x, (y + h / 2) / vh - T.y); }
+    const [x, y, w, h] = best.bbox;
+    mlHit = {x:(x + w / 2) / vw, y:(y + h / 2) / vh, r:(w + h) / 4 / vw * pw, box:[x / vw, y / vh, w / vw, h / vh], t:t0, px:snap, used:false};
+  }).catch(() => {}).finally(() => { mlBusy = false; });
+}
+
+/* ---------- color model + tracker ---------- */
+let CM = null; // {white, h, s, v, htol, at}
+function hsvOf(r, g, b) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
+  return [h, mx ? d / mx : 0, mx / 255];
+}
+function sampleColor(px, cx, cy, rad) {
+  const hist = new Float32Array(36), hs = []; let n = 0, nw = 0, vs = 0;
+  for (let y = Math.round(cy - rad); y <= cy + rad; y++) for (let x = Math.round(cx - rad); x <= cx + rad; x++) {
+    if (x < 0 || y < 0 || x >= pw || y >= ph || (x - cx) ** 2 + (y - cy) ** 2 > rad * rad) continue;
+    const k = (y * pw + x) * 4, [h, s, v] = hsvOf(px[k], px[k + 1], px[k + 2]); n++;
+    if (s > 0.3 && v > 0.2) { hist[(h / 10) | 0]++; hs.push([h, s]); }
+    else if (s < 0.28 && v > 0.45) { nw++; vs += v; }
+  }
+  if (!n) return null;
+  if (hs.length >= n * 0.3) {
+    let bi = 0, bv = -1;
+    for (let i = 0; i < 36; i++) { const v = hist[(i + 35) % 36] + hist[i] + hist[(i + 1) % 36]; if (v > bv) { bv = v; bi = i; } }
+    const c = bi * 10 + 5; let sx = 0, sy = 0, ss = 0, m = 0;
+    for (const [h, s] of hs) { let dh = Math.abs(h - c); if (dh > 180) dh = 360 - dh; if (dh < 20) { sx += Math.cos(h * Math.PI / 180); sy += Math.sin(h * Math.PI / 180); ss += s; m++; } }
+    let h = Math.atan2(sy, sx) * 180 / Math.PI; if (h < 0) h += 360;
+    return {white:false, h, s:ss / m, htol:16};
+  }
+  if (nw >= n * 0.25) return {white:true, v:vs / nw};
+  return null;
+}
+function matchPx(r, g, b) {
+  const mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b), d = mx - mn;
+  const v = mx / 255, s = mx ? d / mx : 0;
+  if (CM.white) return s < 0.28 && v > CM.v - 0.22;
+  if (s < CM.s * 0.5 || v < 0.16) return false;
+  let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360;
+  let dh = Math.abs(h - CM.h); if (dh > 180) dh = 360 - dh;
+  return dh < CM.htol;
+}
+const T = {ok:false, x:0.5, y:0.5, vx:0, vy:0, r:8, lastSeen:0, lastT:0, trail:[]};
+function colorFind(px, t) {
+  if (!CM) return null;
+  let x0 = 0, y0 = 0, x1 = pw, y1 = ph, pcx = -1, pcy = -1;
+  if (T.ok) {
+    const dt = t - T.lastT; pcx = (T.x + T.vx * dt) * pw; pcy = (T.y + T.vy * dt) * ph;
+    const R = Math.max(T.r * 4, 20) + Math.hypot(T.vx * pw, T.vy * ph) * 0.08;
+    x0 = Math.max(0, Math.floor(pcx - R)); x1 = Math.min(pw, Math.ceil(pcx + R));
+    y0 = Math.max(0, Math.floor(pcy - R)); y1 = Math.min(ph, Math.ceil(pcy + R));
+    if (x1 <= x0 || y1 <= y0) return null;
+  }
+  const CS = 6, gw = Math.ceil(pw / CS), gh = Math.ceil(ph / CS), grid = new Uint16Array(gw * gh), near2 = (T.r * 1.6) ** 2;
+  let total = 0;
+  for (let y = y0; y < y1; y++) {
+    let i = y * pw + x0;
+    for (let x = x0; x < x1; x++, i++) {
+      const k = i * 4; let ok = matchPx(px[k], px[k + 1], px[k + 2]);
+      if (ok && CM.white) {
+        const g = (px[k] + px[k + 1] + px[k + 2]) / 3 | 0;
+        ok = Math.abs(g - prevGray[i]) > 18 || (pcx >= 0 && (x - pcx) ** 2 + (y - pcy) ** 2 < near2);
+      }
+      mask[i] = ok ? 1 : 0;
+      if (ok) { grid[((y / CS) | 0) * gw + ((x / CS) | 0)]++; total++; }
+    }
+  }
+  if (total < 4 || total > pw * ph * 0.12) return null;
+  let bv = -1, bx = 0, by = 0;
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    if (!grid[gy * gw + gx]) continue;
+    let s = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const yy = gy + a, xx = gx + b; if (yy >= 0 && xx >= 0 && yy < gh && xx < gw) s += grid[yy * gw + xx]; }
+    if (s > bv) { bv = s; bx = gx; by = gy; }
+  }
+  let cx = (bx + 0.5) * CS, cy = (by + 0.5) * CS, RR = T.ok ? Math.max(T.r * 2.2, CS * 1.5) : CS * 3, n = 0;
+  for (let it = 0; it < 2; it++) {
+    let sx = 0, sy = 0; n = 0;
+    const ya = Math.max(y0, Math.floor(cy - RR)), yb = Math.min(y1, Math.ceil(cy + RR)), xa = Math.max(x0, Math.floor(cx - RR)), xb = Math.min(x1, Math.ceil(cx + RR));
+    for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) if (mask[y * pw + x] && (x - cx) ** 2 + (y - cy) ** 2 < RR * RR) { sx += x; sy += y; n++; }
+    if (!n) return null;
+    cx = sx / n; cy = sy / n; RR = Math.max(Math.sqrt(n / Math.PI) * 1.8, CS * 2);
+  }
+  const minPix = T.ok ? Math.max(4, 0.2 * Math.PI * T.r * T.r) : 8;
+  if (n < minPix) return null;
+  return {x:cx / pw, y:cy / ph, r:Math.sqrt(n / Math.PI)};
+}
+/*TRACK-START*/
+function track(m, t) {
+  const dt = Math.min(0.1, Math.max(0.001, t - T.lastT)); T.lastT = t;
+  if (m) {
+    if (!T.ok || Math.hypot(m.x - T.x, m.y - T.y) > 0.35) { T.x = m.x; T.y = m.y; T.vx = 0; T.vy = 0; T.ok = true; }
+    else {
+      const px = T.x + T.vx * dt, py = T.y + T.vy * dt, rx = m.x - px, ry = m.y - py;
+      T.x = px + 0.8 * rx; T.y = py + 0.8 * ry;
+      T.vx = Math.max(-6, Math.min(6, T.vx + 0.45 * rx / dt)); T.vy = Math.max(-6, Math.min(6, T.vy + 0.45 * ry / dt));
+    }
+    T.r = T.r * 0.7 + m.r * 0.3; T.lastSeen = t;
+  } else if (T.ok) {
+    if (t - T.lastSeen > CFG.lostTrack) T.ok = false;
+    else { T.x += T.vx * dt; T.y += T.vy * dt; }
+  }
+  if (T.ok) { T.trail.push([T.x, T.y]); if (T.trail.length > 24) T.trail.shift(); } else T.trail.length = 0;
+}
+
+/* ---------- drill counters ---------- */
+let sess = null;
+const J = {phase:'idle', bottom:0, peak:1, lastTouch:0, groundSince:0, peakPending:false};
+const K = {zone:null, last:0};
+const W = {st:null, last:0};
+let fb = {txt:'', t:0};
+function resetCounters() { Object.assign(J, {phase:'idle', bottom:0, peak:1, lastTouch:0, groundSince:0, peakPending:false}); Object.assign(K, {zone:null, last:0}); Object.assign(W, {st:null, last:0}); }
+function touch(t) {
+  sess.count++; sess.streak++; if (sess.streak > sess.best) sess.best = sess.streak;
+  if (sess.d.band) { J.peakPending = true; beep(660, 0.04, 0.15); }
+  else { cue(sess.d.id === 'j60' ? sess.count : sess.streak); bump(); }
+  if (sess.target && sess.streak >= sess.target) finish(t, true);
+}
+function drop(t) {
+  if (!sess.streak) return;
+  sess.drops++; sess.streak = 0; J.peakPending = false;
+  beep(220, 0.18, 0.3); fb = {txt:'Dropped', t};
+}
+function peakDone(t, peak) {
+  J.peakPending = false;
+  if (peak >= S.bandTop && peak <= S.bandBot) { sess.inBand++; cue(sess.inBand); bump(); fb = {txt:'Good height', t}; }
+  else { beep(300, 0.1, 0.25); fb = {txt: peak < S.bandTop ? 'Too high' : 'Too low', t}; }
+}
+function juggleUpdate(t) {
+  if (!T.ok) { if (sess.streak && t - T.lastSeen > CFG.lostDrop) drop(t); return; }
+  const y = T.y, vy = T.vy;
+  if (y > S.floorY) { if (!J.groundSince) J.groundSince = t; else if (t - J.groundSince > 0.25) drop(t); } else J.groundSince = 0;
+  if (vy > CFG.vDown) {
+    if (J.phase === 'up' && J.peakPending) peakDone(t, J.peak);
+    if (J.phase !== 'down') { J.phase = 'down'; J.bottom = y; }
+  } else if (vy < -CFG.vUp && J.phase === 'down') {
+    J.phase = 'up'; J.peak = y;
+    if (t - J.lastTouch > CFG.touchGap) {
+      J.lastTouch = t;
+      if (J.bottom > S.floorY) drop(t); else touch(t);
+    }
+  }
+  if (J.phase === 'down') J.bottom = Math.max(J.bottom, y);
+  if (J.phase === 'up') J.peak = Math.min(J.peak, y);
+}
+function sidesUpdate(t) {
+  if (!T.ok) return;
+  const z = T.x < CFG.zoneL ? 'L' : T.x > CFG.zoneR ? 'R' : null;
+  if (z && z !== K.zone) { if (K.zone && t - K.last > CFG.sideGap) { sess.count++; cue(sess.count); bump(); } K.zone = z; K.last = t; }
+}
+const wallDir = () => (S.wallSide === 'right' ? 1 : -1) * (S.facing === 'user' ? -1 : 1);
+function wallUpdate(t) {
+  if (!T.ok) return;
+  const d = wallDir(), v = T.vx * d;
+  if (v > CFG.vWall) W.st = 'to';
+  else if (v < -CFG.vWall) {
+    if (W.st === 'to' && (T.x - 0.5) * d > 0 && t - W.last > CFG.wallGap) { W.last = t; sess.count++; cue(sess.count); bump(); }
+    W.st = 'away';
+  }
+}
+/*TRACK-END*/
+function scoreOf(s) { return s.d.id === 'free' || s.d.id === 'streak' ? s.best : s.d.id === 'height' ? s.inBand : s.count; }
+function bump() { const b = $('#big'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+
+/* ---------- frame loop ---------- */
+let fpsN = 0, fpsT = 0, fps = 0;
+function schedule() {
+  if (!running) return;
+  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(frame); else requestAnimationFrame(frame);
+}
+function frame() {
+  if (!running) return;
+  try { if (video.readyState >= 2 && video.videoWidth) processFrame(); } catch (e) { console.log(e); }
+  schedule();
+}
+function processFrame() {
+  const t = performance.now() / 1000;
+  if (!pw || Math.round(pw * video.videoHeight / video.videoWidth) !== ph) setupProc();
+  pctx.drawImage(video, 0, 0, pw, ph);
+  const px = pctx.getImageData(0, 0, pw, ph).data; lastPx = px;
+  let m = colorFind(px, t);
+  if (mlHit && !mlHit.used) {
+    mlHit.used = true;
+    if (!CM || !T.ok || t - (CM.at || 0) > 4) {
+      const c = sampleColor(mlHit.px, mlHit.x * pw, mlHit.y * ph, Math.max(2, mlHit.r * 0.55));
+      if (c && !(CM && CM.manual && T.ok)) { c.at = t; CM = c; }
+    }
+    if ((!T.ok || !m) && t - mlHit.t < 0.3) m = {x:mlHit.x, y:mlHit.y, r:mlHit.r};
+  }
+  track(m, t);
+  for (let i = 0, k = 0; i < pw * ph; i++, k += 4) prevGray[i] = (px[k] + px[k + 1] + px[k + 2]) / 3;
+  maybeML(px);
+  if (sess && sess.active) {
+    if (sess.d.kind === 'juggle') juggleUpdate(t); else if (sess.d.kind === 'sides') sidesUpdate(t); else wallUpdate(t);
+    if (sess.d.time && t - sess.start >= sess.d.time) finish(t, false);
+  }
+  fpsN++; if (t - fpsT > 1) { fps = fpsN / (t - fpsT); fpsN = 0; fpsT = t; }
+  draw(t);
+}
+
+/* ---------- drawing ---------- */
+let geo = {ox:0, oy:0, dw:1, dh:1, dpr:1};
+const mir = () => S.facing === 'user';
+const toScr = (nx, ny) => [geo.ox + (mir() ? 1 - nx : nx) * geo.dw, geo.oy + ny * geo.dh];
+function layout() {
+  const dpr = window.devicePixelRatio || 1, cw = ov.clientWidth, ch = ov.clientHeight;
+  if (ov.width !== Math.round(cw * dpr) || ov.height !== Math.round(ch * dpr)) { ov.width = Math.round(cw * dpr); ov.height = Math.round(ch * dpr); }
+  const vw = video.videoWidth || 16, vh = video.videoHeight || 9, sc = Math.min(cw / vw, ch / vh);
+  geo = {dw:vw * sc, dh:vh * sc, ox:(cw - vw * sc) / 2, oy:(ch - vh * sc) / 2, dpr};
+}
+function hline(y, color, label, dash) {
+  const [x0, yy] = [geo.ox, geo.oy + y * geo.dh];
+  octx.strokeStyle = color; octx.lineWidth = 3; octx.setLineDash(dash ? [14, 10] : []);
+  octx.beginPath(); octx.moveTo(x0, yy); octx.lineTo(x0 + geo.dw, yy); octx.stroke(); octx.setLineDash([]);
+  octx.fillStyle = 'rgba(0,0,0,.55)'; const w = octx.measureText(label).width + 16;
+  octx.fillRect(x0 + 10, yy - 30, w, 24); octx.fillStyle = color; octx.fillText(label, x0 + 18, yy - 13);
+}
+function draw(t) {
+  layout();
+  octx.setTransform(geo.dpr, 0, 0, geo.dpr, 0, 0);
+  octx.clearRect(0, 0, ov.width, ov.height);
+  octx.font = '600 14px Barlow, system-ui, sans-serif';
+  const d = sess && sess.d;
+  if (d && d.kind === 'juggle') {
+    if (d.band) {
+      const yt = geo.oy + S.bandTop * geo.dh, yb = geo.oy + S.bandBot * geo.dh;
+      octx.fillStyle = 'rgba(200,255,62,.13)'; octx.fillRect(geo.ox, yt, geo.dw, yb - yt);
+      hline(S.bandTop, '#c8ff3e', 'Band top — drag', false); hline(S.bandBot, '#c8ff3e', 'Band bottom — drag', false);
+    }
+    hline(S.floorY, '#ff5b4f', 'Floor line — drag to just above the floor', true);
+  }
+  if (d && d.kind === 'sides') {
+    for (const zx of [CFG.zoneL, CFG.zoneR]) { const [x] = toScr(zx, 0); octx.strokeStyle = 'rgba(238,246,239,.8)'; octx.lineWidth = 3; octx.setLineDash([10, 10]); octx.beginPath(); octx.moveTo(x, geo.oy); octx.lineTo(x, geo.oy + geo.dh); octx.stroke(); }
+    octx.setLineDash([]);
+  }
+  if (d && d.kind === 'wall') {
+    const x = S.wallSide === 'right' ? geo.ox + geo.dw - 10 : geo.ox; octx.fillStyle = 'rgba(238,246,239,.75)'; octx.fillRect(x, geo.oy, 10, geo.dh);
+    octx.fillText('WALL', S.wallSide === 'right' ? x - 46 : x + 16, geo.oy + geo.dh / 2);
+  }
+  if (mlHit && t - mlHit.t < 0.4) {
+    const [bx, by, bw, bh] = mlHit.box, [sx, sy] = toScr(mir() ? bx + bw : bx, by);
+    octx.strokeStyle = 'rgba(255,255,255,.35)'; octx.lineWidth = 1; octx.strokeRect(sx, sy, bw * geo.dw, bh * geo.dh);
+  }
+  if (T.ok) {
+    octx.lineWidth = 4; octx.lineCap = 'round';
+    for (let i = 1; i < T.trail.length; i++) {
+      const [a, b] = [toScr(...T.trail[i - 1]), toScr(...T.trail[i])];
+      octx.strokeStyle = `rgba(200,255,62,${i / T.trail.length})`; octx.beginPath(); octx.moveTo(...a); octx.lineTo(...b); octx.stroke();
+    }
+    const [cx, cy] = toScr(T.x, T.y), r = Math.max(10, T.r / pw * geo.dw * 1.25);
+    octx.strokeStyle = '#c8ff3e'; octx.lineWidth = 3; octx.beginPath(); octx.arc(cx, cy, r, 0, Math.PI * 2); octx.stroke();
+  }
+  hud(t);
+}
+function hud(t) {
+  const ml = {on:'AI on', loading:'AI loading…', fail:'AI unavailable — tap the ball', off:'Color tracking', idle:'AI off'}[mlState] || '';
+  $('#status').textContent = `${T.ok ? 'Ball locked' : CM ? 'Searching for ball' : 'Waiting for ball'} · ${ml} · ${Math.round(fps)} fps`;
+  $('#dot').className = 'dot ' + (T.ok ? 'ok' : CM ? 'mid' : '');
+  if (!sess) return;
+  const s = sess, d = s.d;
+  let big = s.count, sub = '';
+  if (d.id === 'free' || d.id === 'streak') { big = s.streak; sub = `Best this session ${s.best}`; }
+  if (d.id === 'height') { big = s.inBand; sub = `${s.count} touches`; }
+  if (d.id === 'j60') sub = `Streak ${s.streak}`;
+  if (fb.txt && t - fb.t < 1.2) sub = fb.txt;
+  if (!s.active) sub = s.done ? '' : 'Press Start when you are ready';
+  $('#big').textContent = big; $('#sub').textContent = sub;
+  if (d.time) { const left = s.active ? Math.max(0, d.time - (t - s.start)) : d.time; $('#hTime').textContent = Math.ceil(left); $('#hTimeL').textContent = 'seconds'; }
+  else if (s.target) { $('#hTime').textContent = s.target; $('#hTimeL').textContent = 'target'; }
+  else { $('#hTime').textContent = bests[d.id] || ''; $('#hTimeL').textContent = bests[d.id] ? 'your best' : ''; }
+}
+
+/* ---------- touch input: drag lines, tap to lock ---------- */
+let drag = null, downAt = null;
+ov.addEventListener('pointerdown', e => {
+  const r = ov.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  downAt = {x, y}; drag = null;
+  const d = sess && sess.d;
+  if (d && d.kind === 'juggle') {
+    const near = k => Math.abs(y - (geo.oy + S[k] * geo.dh)) < 28;
+    drag = near('floorY') ? 'floorY' : d.band && near('bandTop') ? 'bandTop' : d.band && near('bandBot') ? 'bandBot' : null;
+  }
+  ov.setPointerCapture(e.pointerId);
+});
+ov.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const r = ov.getBoundingClientRect(), ny = Math.max(0.05, Math.min(0.98, (e.clientY - r.top - geo.oy) / geo.dh));
+  S[drag] = ny;
+  if (S.bandTop > S.bandBot - 0.05) { if (drag === 'bandTop') S.bandTop = S.bandBot - 0.05; else S.bandBot = S.bandTop + 0.05; }
+});
+ov.addEventListener('pointerup', e => {
+  if (drag) { saveS(); drag = null; return; }
+  const r = ov.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (!downAt || Math.hypot(x - downAt.x, y - downAt.y) > 12 || !lastPx) return;
+  let nx = (x - geo.ox) / geo.dw, ny = (y - geo.oy) / geo.dh;
+  if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+  if (mir()) nx = 1 - nx;
+  const c = sampleColor(lastPx, nx * pw, ny * ph, 4);
+  if (c) { c.at = performance.now() / 1000; c.manual = true; CM = c; Object.assign(T, {ok:true, x:nx, y:ny, vx:0, vy:0, r:6, lastSeen:c.at, lastT:c.at}); fb = {txt:'Ball locked', t:c.at}; }
+  else fb = {txt:'Could not read that color — try tapping the middle of the ball', t:performance.now() / 1000};
+});
+
+/* ---------- session flow ---------- */
+let cdTimer = null;
+async function openTrain(d) {
+  sess = {d, active:false, done:false, start:0, count:0, streak:0, best:0, inBand:0, drops:0, target:d.target ? streakTarget() : null};
+  $('#home').classList.remove('on'); $('#train').classList.add('on');
+  $('#sheet').style.display = 'none'; $('#msg').style.display = 'none';
+  $('#hName').textContent = d.name; $('#hMetric').textContent = d.metric;
+  $('#go').textContent = 'Start'; $('#go').classList.remove('stop');
+  $('#hint').textContent = d.kind === 'juggle' ? 'Tap the ball to lock on · drag the red line to just above the floor'
+    : d.kind === 'sides' ? 'Move the ball across both dotted lines · tap the ball to lock on'
+    : 'Film from the side, wall at the edge · tap the ball to lock on';
+  sndLabel();
+  try { await startCamera(); running = true; schedule(); loadML(); }
+  catch (err) { showMsg(err && err.name === 'NotAllowedError' ? 'Camera access was blocked. Allow the camera for this site in Settings → Safari → Camera, then try again.' : (err.message || 'Could not start the camera.')); }
+  try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+function showMsg(t) { $('#msgT').textContent = t; $('#msg').style.display = 'grid'; }
+function closeTrain() {
+  running = false; clearInterval(cdTimer); stopCamera(); sess = null;
+  try { if (wake) wake.release(); } catch (e) {} wake = null;
+  try { speechSynthesis.cancel(); } catch (e) {}
+  $('#train').classList.remove('on'); $('#home').classList.add('on'); $('#count3').style.display = 'none';
+  renderHome(); window.scrollTo(0, 0);
+}
+function begin() {
+  unlockAudio();
+  const s = sess; Object.assign(s, {count:0, streak:0, best:0, inBand:0, drops:0, done:false});
+  let n = 3; const el = $('#count3'); el.style.display = 'grid'; el.textContent = n; say('3', true); beep(520, 0.1);
+  $('#go').textContent = 'Stop'; $('#go').classList.add('stop');
+  clearInterval(cdTimer);
+  cdTimer = setInterval(() => {
+    n--;
+    if (n > 0) { el.textContent = n; say(String(n), true); beep(520, 0.1); return; }
+    clearInterval(cdTimer); el.style.display = 'none'; beep(1040, 0.2); say('Go', true);
+    resetCounters(); s.active = true; s.start = performance.now() / 1000;
+  }, 900);
+}
+function finish(t, hit) {
+  const s = sess; if (!s || s.done) return;
+  clearInterval(cdTimer); $('#count3').style.display = 'none';
+  s.active = false; s.done = true;
+  $('#go').textContent = 'Start'; $('#go').classList.remove('stop');
+  const sc = scoreOf(s), prev = bests[s.d.id] || 0, isBest = sc > prev;
+  if (sc > 0 || s.d.time) {
+    if (isBest) bests[s.d.id] = sc;
+    history.push({id:s.d.id, score:sc, t:Date.now()}); if (history.length > 300) history = history.slice(-300);
+    store.set('bests', bests); store.set('history', history);
+  }
+  $('#rName').textContent = s.d.name + (hit ? ' — target reached' : '');
+  $('#rScore').textContent = sc; $('#rLabel').textContent = s.d.metric + (s.d.id === 'height' && s.count ? ` · ${Math.round(s.inBand / s.count * 100)}% of touches in the band` : '');
+  $('#rBadge').style.display = isBest && sc > 0 ? '' : 'none';
+  const c = coachPick(), nd = DRILLS.find(x => x.id === c.id);
+  $('#rCoach').textContent = `Next: ${nd.name}. ${c.why}`;
+  $('#sheet').style.display = 'grid';
+  beep(isBest ? 1320 : 700, 0.3); say(isBest && sc > 0 ? `New best, ${sc}` : `${sc}`, true);
+}
+$('#go').onclick = () => { if (!sess) return; if (sess.active || $('#count3').style.display === 'grid') finish(performance.now() / 1000, false); else begin(); };
+$('#back').onclick = closeTrain; $('#msgB').onclick = closeTrain; $('#rHome').onclick = closeTrain;
+$('#rAgain').onclick = () => { $('#sheet').style.display = 'none'; const d = sess.d; sess.target = d.target ? streakTarget() : null; sess.done = false; begin(); };
+$('#flip').onclick = async () => {
+  S.facing = S.facing === 'user' ? 'environment' : 'user'; saveS(); T.ok = false;
+  try { await startCamera(); } catch (e) { showMsg('Could not switch camera.'); }
+};
+function sndLabel() { $('#snd').textContent = {voice:'Voice', beep:'Beeps', off:'Silent'}[S.sound]; }
+$('#snd').onclick = () => { S.sound = {voice:'beep', beep:'off', off:'voice'}[S.sound]; saveS(); sndLabel(); unlockAudio(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && sess && sess.active) finish(performance.now() / 1000, false); });
+
+renderHome();
+}
+</script>
+</body>
+</html>
