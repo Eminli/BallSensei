@@ -1,0 +1,1 @@
+This is a ball mastery application which uses TensorFlow.js and invokes COCO-SSD model. It tracks the ball using your device's camera to achieve its objective. Application runs natively on your device using its GPU through WebGL.
